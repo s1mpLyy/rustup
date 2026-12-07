@@ -1052,14 +1052,19 @@ async fn default_(
             }
             PartialToolchainName::Channel(toolchain) => {
                 let desc = toolchain.clone().complete(&cfg.default_host_tuple()?)?;
-                let status = cfg
+                let installed = cfg
                     .ensure_installed(&desc, vec![], vec![], None, force_non_host, true)
-                    .await?
-                    .status;
+                    .await?;
+                let status = installed.status;
 
                 cfg.set_default(Some(&toolchain.into()))?;
 
-                if !matches!(status, UpdateStatus::Unchanged) {
+                if matches!(status, UpdateStatus::Unchanged) {
+                    info!(
+                        "this toolchain is at `{}`",
+                        installed.inner.rustc_version().await
+                    );
+                } else {
                     writeln!(cfg.process.stdout().lock())?;
 
                     common::show_channel_update(cfg, PackageUpdate::Toolchain(desc), Ok(status))

@@ -324,6 +324,7 @@ async fn default_already_installed() {
         .with_stderr(snapbox::str![[r#"
 info: using existing install for nightly-[HOST_TUPLE]
 info: default toolchain set to nightly
+info: this toolchain is at `1.3.0 (hash-nightly-2)`
 
 "#]]);
 }
