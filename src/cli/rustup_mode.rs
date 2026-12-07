@@ -1889,8 +1889,8 @@ async fn override_add(
         .clone()
         .resolve(cfg)?
         .complete(&cfg.default_host_tuple()?)?;
-    match Toolchain::new(cfg, toolchain_name.clone().into()) {
-        Ok(_) => {}
+    let unchanged = match Toolchain::new(cfg, toolchain_name.clone().into()) {
+        Ok(installed) => matches!(toolchain_name, ToolchainName::Channel(_)).then_some(installed),
         Err(e @ RustupError::ToolchainNotInstalled { .. }) => match &toolchain_name {
             ToolchainName::Custom(_) => Err(e)?,
             ToolchainName::Channel(desc) => {
@@ -1903,10 +1903,11 @@ async fn override_add(
                     Ok(status),
                 )
                 .await?;
+                None
             }
         },
         Err(e) => Err(e)?,
-    }
+    };
 
     // Relative to the directory rustup runs in, which `path::absolute` alone
     // would take from the OS rather than from `cfg`.
@@ -1915,6 +1916,12 @@ async fn override_add(
         None => &cfg.current_dir,
     };
     cfg.make_override(path, &toolchain)?;
+    if let Some(installed) = unchanged {
+        info!(
+            "{toolchain} remains unchanged on `{}`",
+            installed.rustc_version().await
+        );
+    }
     Ok(ExitCode::SUCCESS)
 }
 
