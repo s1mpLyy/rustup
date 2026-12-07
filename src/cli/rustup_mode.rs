@@ -1059,8 +1059,6 @@ async fn default_(
 
                 cfg.set_default(Some(&toolchain.into()))?;
 
-                // Only report on the toolchain if it had to be installed: an "unchanged"
-                // status would read as if the default itself had not been changed.
                 if !matches!(status, UpdateStatus::Unchanged) {
                     writeln!(cfg.process.stdout().lock())?;
 
