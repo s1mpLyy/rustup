@@ -1889,24 +1889,20 @@ async fn override_add(
         .clone()
         .resolve(cfg)?
         .complete(&cfg.default_host_tuple()?)?;
-    match Toolchain::new(cfg, toolchain_name.clone().into()) {
-        Ok(_) => {}
-        Err(e @ RustupError::ToolchainNotInstalled { .. }) => match &toolchain_name {
-            ToolchainName::Custom(_) => Err(e)?,
-            ToolchainName::Channel(desc) => {
-                let options = DistOptions::new(&[], &[], desc, cfg.get_profile()?, false, cfg)?;
-                let status = ChannelToolchain::install(options).await?.status;
-                writeln!(cfg.process.stdout().lock())?;
-                common::show_channel_update(
-                    cfg,
-                    PackageUpdate::Toolchain(desc.clone()),
-                    Ok(status),
-                )
+    let installed = Toolchain::new(cfg, toolchain_name.clone().into());
+    let unchanged = match (installed, &toolchain_name) {
+        (Ok(installed), ToolchainName::Channel(_)) => Some(installed),
+        (Ok(_), ToolchainName::Custom(_)) => None,
+        (Err(RustupError::ToolchainNotInstalled { .. }), ToolchainName::Channel(desc)) => {
+            let options = DistOptions::new(&[], &[], desc, cfg.get_profile()?, false, cfg)?;
+            let status = ChannelToolchain::install(options).await?.status;
+            writeln!(cfg.process.stdout().lock())?;
+            common::show_channel_update(cfg, PackageUpdate::Toolchain(desc.clone()), Ok(status))
                 .await?;
-            }
-        },
-        Err(e) => Err(e)?,
-    }
+            None
+        }
+        (Err(e), _) => Err(e)?,
+    };
 
     // Relative to the directory rustup runs in, which `path::absolute` alone
     // would take from the OS rather than from `cfg`.
@@ -1915,6 +1911,12 @@ async fn override_add(
         None => &cfg.current_dir,
     };
     cfg.make_override(path, &toolchain)?;
+    if let Some(installed) = unchanged {
+        info!(
+            "{toolchain} remains unchanged on `{}`",
+            installed.rustc_version().await
+        );
+    }
     Ok(ExitCode::SUCCESS)
 }
 
